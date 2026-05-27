@@ -2,16 +2,12 @@ package credential_provider
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials/endpointcreds"
 
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
-	"k8s.io/klog/v2"
 )
 
 const (
@@ -30,10 +26,13 @@ type csiTokenProvider struct {
 }
 
 func (p *csiTokenProvider) GetToken() (string, error) {
-	return p.token, nil
+	_ = "STUB: not implemented"
+	return "",
+
+		// PodIdentityCredentialProvider implements CredentialProvider using pod identity
+		nil
 }
 
-// PodIdentityCredentialProvider implements CredentialProvider using pod identity
 type PodIdentityCredentialProvider struct {
 	region               string
 	preferredAddressType string
@@ -49,73 +48,23 @@ func NewPodIdentityCredentialProvider(
 	podIdentityHttpTimeout *time.Duration,
 	appID, token string,
 ) (ConfigProvider, error) {
-	provider := &PodIdentityCredentialProvider{
-		region:               region,
-		preferredAddressType: preferredAddressType,
-		appID:                appID,
-		fetcher:              &csiTokenProvider{token: token},
-	}
-
-	if podIdentityHttpTimeout != nil {
-		provider.httpClient = awshttp.NewBuildableClient().WithTimeout(*podIdentityHttpTimeout)
-	}
-
-	return provider, nil
+	_ = "STUB: not implemented"
+	return *new(ConfigProvider), nil
 }
 
 func parseAddressPreference(preferredAddressType string) string {
-	switch strings.ToLower(preferredAddressType) {
-	case "", "auto":
-		return "auto"
-	case "ipv4":
-		return "ipv4"
-	case "ipv6":
-		return "ipv6"
-	default:
-		return "auto" // Default to auto for invalid preferences
-	}
+	_ = "STUB: not implemented"
+	return ""
 }
 
+// Default to auto for invalid preferences
+
 func (p *PodIdentityCredentialProvider) GetAWSConfig(ctx context.Context) (aws.Config, error) {
-	var configErr error
-	preference := parseAddressPreference(p.preferredAddressType)
-	if preference == "auto" || preference == "ipv4" {
-		config, err := p.getConfigWithEndpoint(ctx, podIdentityAgentEndpointIPv4)
-		if err != nil {
-			klog.Warningf("IPv4 endpoint attempt failed: %v", err)
-			configErr = err
-		} else {
-			return config, nil
-		}
-	}
-
-	if preference == "auto" || preference == "ipv6" {
-		config, err := p.getConfigWithEndpoint(ctx, podIdentityAgentEndpointIPv6)
-
-		if err != nil {
-			klog.Warningf("IPv6 endpoint attempt failed: %v", err)
-			configErr = err
-		} else {
-			return config, nil
-		}
-	}
-
-	return aws.Config{}, fmt.Errorf("failed to get AWS config from pod identity agent: %+v", configErr)
+	_ = "STUB: not implemented"
+	return *new(aws.Config), nil
 }
 
 func (p *PodIdentityCredentialProvider) getConfigWithEndpoint(ctx context.Context, endpoint string) (aws.Config, error) {
-	provider := endpointcreds.New(endpoint,
-		func(opts *endpointcreds.Options) {
-			opts.AuthorizationTokenProvider = p.fetcher
-
-			if p.httpClient != nil {
-				opts.HTTPClient = p.httpClient
-			}
-		},
-	)
-	return config.LoadDefaultConfig(ctx,
-		config.WithCredentialsProvider(provider),
-		config.WithRegion(p.region),
-		config.WithAppID(p.appID),
-	)
+	_ = "STUB: not implemented"
+	return *new(aws.Config), nil
 }

@@ -2,15 +2,9 @@ package provider
 
 import (
 	"context"
-	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
-	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
-	"github.com/aws/secrets-store-csi-driver-provider-aws/utils"
-	"k8s.io/klog/v2"
 
 	"sigs.k8s.io/secrets-store-csi-driver/provider/v1alpha1"
 )
@@ -52,22 +46,13 @@ func (p *ParameterStoreProvider) GetSecretValues(
 	descriptors []*SecretDescriptor,
 	curMap map[string]*v1alpha1.ObjectVersion,
 ) (v []*SecretValue, e error) {
+	_ = "STUB: not implemented"
 
 	// Fetch parameters in batches and build up the results in values
-	descLen := len(descriptors)
-	for i := 0; i < descLen; i += batchSize {
-
-		end := min(i+batchSize, descLen) // Calculate slice end.
-		batchDescriptors := descriptors[i:end]
-
-		batchValues, batchErrors := p.fetchParameterStoreValue(ctx, batchDescriptors, curMap)
-		if batchErrors != nil {
-			return nil, batchErrors
-		}
-		v = append(v, batchValues...)
-	}
-	return v, nil
+	return nil, nil
 }
+
+// Calculate slice end.
 
 // Private helper function to fetch a batch secret.
 //
@@ -79,25 +64,8 @@ func (p *ParameterStoreProvider) fetchParameterStoreValue(
 	batchDescriptors []*SecretDescriptor,
 	curMap map[string]*v1alpha1.ObjectVersion,
 ) (values []*SecretValue, err error) {
-
-	for _, client := range p.clients {
-		batchValues, err := p.fetchParameterStoreBatch(ctx, client, batchDescriptors, curMap)
-
-		if utils.IsFatalError(err) {
-			return nil, err
-		} else if err != nil {
-			klog.Warning(err)
-		}
-
-		if len(values) == 0 {
-			values = batchValues
-		}
-	}
-	if values == nil {
-		return nil, fmt.Errorf("Failed to fetch parameters from all regions.")
-	}
-
-	return values, nil
+	_ = "STUB: not implemented"
+	return nil, nil
 }
 
 // Private helper function to fetch batch of secrets from a single region
@@ -111,113 +79,37 @@ func (p *ParameterStoreProvider) fetchParameterStoreBatch(
 	batchDescriptors []*SecretDescriptor,
 	curMap map[string]*v1alpha1.ObjectVersion,
 ) (v []*SecretValue, err error) {
+	_ = "STUB: not implemented"
+	return nil,
 
-	var values []*SecretValue
-
-	// Build up the batch of parameter names.
-	var names []string
-	batchDesc := make(map[string]*SecretDescriptor)
-	for _, descriptor := range batchDescriptors {
-
-		// Use either version or label if specified (but not both)
-		parameterName := descriptor.GetSecretName(client.IsFailover)
-		if len(descriptor.GetObjectVersion(client.IsFailover)) != 0 {
-			parameterName = fmt.Sprintf("%s:%s", parameterName, descriptor.GetObjectVersion(client.IsFailover))
-		} else if len(descriptor.GetObjectVersionLabel(client.IsFailover)) != 0 {
-			parameterName = fmt.Sprintf("%s:%s", parameterName, descriptor.GetObjectVersionLabel(client.IsFailover))
-		}
-
-		names = append(names, parameterName)
-		batchDesc[descriptor.GetSecretName(client.IsFailover)] = descriptor // Needed for response
-	}
-
-	// Fetch the batch of secrets
-	rsp, err := client.Client.GetParameters(ctx, &ssm.GetParametersInput{
-		Names:          names,
-		WithDecryption: aws.Bool(true),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("%s: Failed fetching parameters: %w", client.Region, err)
-	}
-
-	if len(rsp.InvalidParameters) != 0 {
-		uniqueParams := make(map[string]bool)
-		var uniqueList []string
-		for _, param := range rsp.InvalidParameters {
-			if !uniqueParams[param] {
-				uniqueParams[param] = true
-				uniqueList = append(uniqueList, param)
-			}
-		}
-		err = &types.InvalidParameters{Message: aws.String(fmt.Sprintf("%s: invalid parameters: %s", client.Region, strings.Join(uniqueList, ", "))), ErrorCodeOverride: aws.String("400")}
-		return nil, err
-	}
-
-	// Build up the results from the batch
-	for _, parm := range rsp.Parameters {
-
-		// SecretDescriptor key is either Name or ARN.
-		descriptor := batchDesc[aws.ToString(parm.Name)]
-		if descriptor == nil {
-			descriptor = batchDesc[aws.ToString(parm.ARN)]
-		}
-
-		secretValue := &SecretValue{
-			Value:      []byte(aws.ToString(parm.Value)),
-			Descriptor: *descriptor,
-		}
-		values = append(values, secretValue)
-
-		//Fetch individual json key value pairs if jmesPath is specified
-		jsonSecrets, jsonErr := secretValue.getJsonSecrets()
-		if jsonErr != nil {
-			return nil, fmt.Errorf("%s: %s", client.Region, jsonErr)
-		}
-
-		values = append(values, jsonSecrets...)
-
-		// Update the version in the current version map.
-		for _, jsonSecret := range jsonSecrets {
-			jsonDescriptor := jsonSecret.Descriptor
-			curMap[jsonDescriptor.GetFileName()] = &v1alpha1.ObjectVersion{
-				Id:      jsonDescriptor.GetFileName(),
-				Version: strconv.Itoa(int(parm.Version)),
-			}
-		}
-
-		curMap[descriptor.GetFileName()] = &v1alpha1.ObjectVersion{
-			Id:      descriptor.GetFileName(),
-			Version: strconv.Itoa(int(parm.Version)),
-		}
-	}
-
-	return values, nil
+		// Build up the batch of parameter names.
+		nil
 }
+
+// Use either version or label if specified (but not both)
+
+// Needed for response
+
+// Fetch the batch of secrets
+
+// Build up the results from the batch
+
+// SecretDescriptor key is either Name or ARN.
+
+//Fetch individual json key value pairs if jmesPath is specified
+
+// Update the version in the current version map.
 
 // Factory methods to build a new ParameterStoreProvider
 func NewParameterStoreProviderWithClients(clients ...ParameterStoreClient) *ParameterStoreProvider {
-	return &ParameterStoreProvider{
-		clients: clients,
-	}
+	_ = "STUB: not implemented"
+	return nil
 }
 
 func NewParameterStoreProvider(configs []aws.Config, regions []string) *ParameterStoreProvider {
-	var parameterStoreClients []ParameterStoreClient
-	for i, cfg := range configs {
-		client := ParameterStoreClient{
-			Region:     regions[i],
-			Client:     ssm.NewFromConfig(cfg),
-			IsFailover: i > 0,
-		}
-		parameterStoreClients = append(parameterStoreClients, client)
-	}
-	return NewParameterStoreProviderWithClients(parameterStoreClients...)
+	_ = "STUB: not implemented"
+	return nil
 }
 
 // Private implementation of min using ints because math.Min uses floats only.
-func min(i, j int) int {
-	if i > j {
-		return j
-	}
-	return i
-}
+func min(i, j int) int { _ = "STUB: not implemented"; return 0 }

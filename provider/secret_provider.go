@@ -33,12 +33,8 @@ type ProviderFactoryFactory func(configs []aws.Config, regions []string) (factor
 // This factory catagorizes the request and returns the correct concrete
 // provider implementation using the secret type.
 func NewSecretProviderFactory(configs []aws.Config, regions []string) (factory *SecretProviderFactory) {
-	return &SecretProviderFactory{
-		Providers: map[SecretType]SecretProvider{
-			SSMParameter:   NewParameterStoreProvider(configs, regions),
-			SecretsManager: NewSecretsManagerProvider(configs, regions),
-		},
-	}
+	_ = "STUB: not implemented"
+	return nil
 }
 
 // Factory method to get the correct secret provider for the request type.
@@ -46,5 +42,6 @@ func NewSecretProviderFactory(configs []aws.Config, regions []string) (factory *
 // This factory method uses the secret type to return the previously created
 // provider implementation.
 func (p SecretProviderFactory) GetSecretProvider(secretType SecretType) (prov SecretProvider) {
-	return p.Providers[secretType]
+	_ = "STUB: not implemented"
+	return *new(SecretProvider)
 }

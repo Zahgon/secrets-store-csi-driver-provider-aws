@@ -30,26 +30,8 @@ var (
 
 // parsePodIdentityHttpTimeout parses and validates the HTTP timeout for Pod Identity authentication
 func parsePodIdentityHttpTimeout(timeoutStr string) *time.Duration {
-	if timeoutStr == "" {
-		return nil
-	}
-
-	duration, err := time.ParseDuration(timeoutStr)
-	if err != nil {
-		klog.Errorf("failed to parse podIdentityHttpTimeout value '%s': %v, using default SDK value", timeoutStr, err)
-		return nil
-	}
-
-	if duration <= 0 {
-		klog.Errorf("podIdentityHttpTimeout must be positive, got: %v, using default SDK value", duration)
-		return nil
-	}
-
-	if duration > 30*time.Second {
-		klog.Warningf("podIdentityHttpTimeout value %v is unusually high, consider using a smaller value", duration)
-	}
-
-	return &duration
+	_ = "STUB: not implemented"
+	return nil
 }
 
 // Main entry point for the Secret Store CSI driver AWS provider. This main

@@ -9,22 +9,15 @@ package server
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"os"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 
 	"google.golang.org/grpc"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sv1 "k8s.io/client-go/kubernetes/typed/core/v1"
-	"k8s.io/klog/v2"
 	"sigs.k8s.io/secrets-store-csi-driver/provider/v1alpha1"
 
-	"github.com/aws/secrets-store-csi-driver-provider-aws/credential_provider"
 	"github.com/aws/secrets-store-csi-driver-provider-aws/provider"
 	"github.com/aws/secrets-store-csi-driver-provider-aws/utils"
 )
@@ -76,24 +69,12 @@ func NewServer(
 	podIdentityHttpTimeout *time.Duration,
 	eksAddonVersion string,
 ) (srv *CSIDriverProviderServer, e error) {
-
-	return &CSIDriverProviderServer{
-		secretProviderFactory:  secretProviderFact,
-		k8sClient:              k8client,
-		driverWriteSecrets:     driverWriteSecrets,
-		podIdentityHttpTimeout: podIdentityHttpTimeout,
-		eksAddonVersion:        eksAddonVersion,
-	}, nil
+	_ = "STUB: not implemented"
+	return nil, nil
 }
 
 // appID returns the User-Agent app identifier string.
-func (s *CSIDriverProviderServer) appID() string {
-	version := ProviderVersion
-	if s.eksAddonVersion != "" {
-		version = s.eksAddonVersion
-	}
-	return ProviderName + "-" + version
-}
+func (s *CSIDriverProviderServer) appID() string { _ = "STUB: not implemented"; return "" }
 
 // Mount handles each incomming mount request.
 //
@@ -101,165 +82,51 @@ func (s *CSIDriverProviderServer) appID() string {
 // Store or Secrets Manager) and write the secrets to the mount point. The
 // version ids of the secrets are then returned to the driver.
 func (s *CSIDriverProviderServer) Mount(ctx context.Context, req *v1alpha1.MountRequest) (response *v1alpha1.MountResponse, e error) {
+	_ = "STUB: not implemented"
 	// Log out the write mode
-	if s.driverWriteSecrets {
-		klog.Infof("Driver is configured to write secrets")
-	} else {
-		klog.Infof("Provider is configured to write secrets")
-	}
-
-	// Basic sanity check
-	if len(req.GetTargetPath()) == 0 {
-		return nil, fmt.Errorf("Missing mount path")
-	}
-	mountDir := req.GetTargetPath()
-
-	// Unpack the request.
-	var attrib map[string]string
-	err := json.Unmarshal([]byte(req.GetAttributes()), &attrib)
-	if err != nil {
-		return nil, fmt.Errorf("failed to unmarshal attributes, error: %+v", err)
-	}
-
-	// Get the mount attributes.
-	nameSpace := attrib[namespaceAttrib]
-	svcAcct := attrib[acctAttrib]
-	podName := attrib[podnameAttrib]
-	region := attrib[regionAttrib]
-	translate := attrib[transAttrib]
-	failoverRegion := attrib[failoverRegionAttrib]
-	usePodIdentityStr := attrib[usePodIdentityAttrib]
-	preferredAddressType := attrib[preferredAddressTypeAttrib]
-	serviceAccountTokens := attrib[serviceAccountTokensAttrib]
-
-	// Parse CSI tokens once upfront for clear error reporting.
-	parsedTokens, err := utils.ParseServiceAccountTokens(serviceAccountTokens)
-	if err != nil {
-		return nil, fmt.Errorf("CSI token error: %w - ensure tokenRequests is configured in CSIDriver spec", err)
-	}
-
-	// Make a map of the currently mounted versions (if any)
-	curVersions := req.GetCurrentObjectVersion()
-	curVerMap := make(map[string]*v1alpha1.ObjectVersion)
-	for _, ver := range curVersions {
-		curVerMap[ver.Id] = ver
-	}
-
-	// Unpack the file permission to use.
-	var filePermission os.FileMode
-	err = json.Unmarshal([]byte(req.GetPermission()), &filePermission)
-	if err != nil {
-		return nil, fmt.Errorf("failed to unmarshal file permission, error: %+v", err)
-	}
-
-	// Set the default file permission
-	provider.SetDefaultFilePermission(filePermission)
-
-	regions, err := s.getAwsRegions(ctx, region, failoverRegion, nameSpace, podName)
-	if err != nil {
-		klog.ErrorS(err, "Failed to initialize AWS session")
-		return nil, err
-	}
-
-	klog.Infof("Servicing mount request for pod %s in namespace %s using service account %s with region(s) %s", podName, nameSpace, svcAcct, strings.Join(regions, ", "))
-
-	// Default to use IRSA if usePodIdentity parameter is not set in the mount request
-	usePodIdentity := false
-	if usePodIdentityStr != "" {
-		usePodIdentity, err = strconv.ParseBool(usePodIdentityStr)
-		if err != nil {
-			return nil, fmt.Errorf("failed to parse usePodIdentity value, error: %+v", err)
-		}
-	}
-
-	token, roleArn, err := s.resolveCredentials(ctx, usePodIdentity, parsedTokens, nameSpace, svcAcct)
-	if err != nil {
-		return nil, err
-	}
-
-	awsConfigs, err := s.getAwsConfigs(ctx, regions, usePodIdentity, preferredAddressType, roleArn, token)
-	if err != nil {
-		return nil, err
-	}
-	if len(awsConfigs) > 2 {
-		return nil, fmt.Errorf("Max number of region(s) exceeded: %s", strings.Join(regions, ", "))
-	}
-
-	// Get the list of secrets to mount. These will be grouped together by type
-	// in a map of slices (map[string][]*SecretDescriptor) keyed by secret type
-	// so that requests can be batched if the implementation allows it.
-	descriptors, err := provider.NewSecretDescriptorList(mountDir, translate, attrib[secProvAttrib], regions)
-	if err != nil {
-		klog.Errorf("Failure reading descriptor list: %s", err)
-		return nil, err
-	}
-
-	providerFactory := s.secretProviderFactory(awsConfigs, regions)
-	var fetchedSecrets []*provider.SecretValue
-	for sType := range descriptors { // Iterate over each secret type.
-		// Fetch all the secrets and update the curVerMap
-		provider := providerFactory.GetSecretProvider(sType)
-		secrets, err := provider.GetSecretValues(ctx, descriptors[sType], curVerMap)
-		if err != nil {
-			klog.Errorf("Failure getting secret values from provider type %s: %s", sType, err)
-			return nil, err
-		}
-		fetchedSecrets = append(fetchedSecrets, secrets...) // Build up the list of all secrets
-	}
-
-	// Write out the secrets to the mount point after everything is fetched.
-	var files []*v1alpha1.File
-	for _, secret := range fetchedSecrets {
-		file, err := s.writeFile(secret, secret.Descriptor.GetFilePermission())
-		if err != nil {
-			return nil, err
-		}
-		if file != nil {
-			files = append(files, file)
-		}
-	}
-
-	// Build the version response from the current version map and return it.
-	var ov []*v1alpha1.ObjectVersion
-	for id := range curVerMap {
-		ov = append(ov, curVerMap[id])
-	}
-	return &v1alpha1.MountResponse{Files: files, ObjectVersion: ov}, nil
+	return nil, nil
 }
+
+// Basic sanity check
+
+// Unpack the request.
+
+// Get the mount attributes.
+
+// Parse CSI tokens once upfront for clear error reporting.
+
+// Make a map of the currently mounted versions (if any)
+
+// Unpack the file permission to use.
+
+// Set the default file permission
+
+// Default to use IRSA if usePodIdentity parameter is not set in the mount request
+
+// Get the list of secrets to mount. These will be grouped together by type
+// in a map of slices (map[string][]*SecretDescriptor) keyed by secret type
+// so that requests can be batched if the implementation allows it.
+
+// Iterate over each secret type.
+// Fetch all the secrets and update the curVerMap
+
+// Build up the list of all secrets
+
+// Write out the secrets to the mount point after everything is fetched.
+
+// Build the version response from the current version map and return it.
 
 // resolveCredentials extracts the CSI token for the chosen auth method and,
 // for IRSA, looks up the IAM role ARN from the service account annotation.
 func (s *CSIDriverProviderServer) resolveCredentials(ctx context.Context, usePodIdentity bool, tokens map[string]utils.ServiceAccountToken, nameSpace, svcAcct string) (token, roleArn string, err error) {
-	if usePodIdentity {
-		token, err = utils.GetTokenForAudience(tokens, utils.PodIdentityAudience)
-		if err != nil {
-			return "", "", fmt.Errorf("Pod Identity token extraction failed: %w", err)
-		}
-	} else {
-		token, err = utils.GetTokenForAudience(tokens, utils.IRSAAudience)
-		if err != nil {
-			return "", "", fmt.Errorf("IRSA token extraction failed: %w", err)
-		}
-		roleArn, err = s.getRoleARN(ctx, nameSpace, svcAcct)
-		if err != nil {
-			return "", "", err
-		}
-	}
-	return token, roleArn, nil
+	_ = "STUB: not implemented"
+	return "", "", nil
 }
 
 // getRoleARN looks up the IAM role ARN from the service account annotation.
 func (s *CSIDriverProviderServer) getRoleARN(ctx context.Context, nameSpace, svcAcct string) (string, error) {
-	rsp, err := s.k8sClient.ServiceAccounts(nameSpace).Get(ctx, svcAcct, metav1.GetOptions{})
-	if err != nil {
-		return "", fmt.Errorf("failed to get service account %s/%s: %w", nameSpace, svcAcct, err)
-	}
-	roleArn := rsp.Annotations[roleArnAnnotation]
-	if roleArn == "" {
-		return "", fmt.Errorf("An IAM role must be associated with service account %s (namespace: %s)", svcAcct, nameSpace)
-	}
-	klog.Infof("Role ARN for %s:%s is %s", nameSpace, svcAcct, roleArn)
-	return roleArn, nil
+	_ = "STUB: not implemented"
+	return "", nil
 }
 
 // Private helper to get the aws lookup regions for a given pod.
@@ -269,26 +136,13 @@ func (s *CSIDriverProviderServer) getRoleARN(ctx context.Context, nameSpace, svc
 // If both the region and node label region are not available, error will be thrown
 // If backupRegion is provided and is equal to region/node region, error will be thrown else backupRegion is added to the lookup region list
 func (s *CSIDriverProviderServer) getAwsRegions(ctx context.Context, region, backupRegion, nameSpace, podName string) (response []string, err error) {
-	var lookupRegionList []string
+	_ = "STUB: not implemented"
+	return nil, nil
 
 	// Find primary region.  Fall back to region node if unavailable.
-	if len(region) == 0 {
-		region, err = s.getRegionFromNode(ctx, nameSpace, podName)
-		if err != nil {
-			return nil, fmt.Errorf("failed to retrieve region from node. error %+v", err)
-		}
-	}
-	lookupRegionList = []string{region}
-
-	// Find backup region
-	if len(backupRegion) > 0 {
-		if region == backupRegion {
-			return nil, fmt.Errorf("%v: failover region cannot be the same as the primary region", region)
-		}
-		lookupRegionList = append(lookupRegionList, backupRegion)
-	}
-	return lookupRegionList, nil
 }
+
+// Find backup region
 
 // Private helper to get the aws configs for all the lookup regions for a given pod.
 //
@@ -296,41 +150,14 @@ func (s *CSIDriverProviderServer) getAwsRegions(ctx context.Context, region, bac
 // Establishes the connection using Aws cred for each lookup region
 // If at least one config is not created, error will be thrown
 func (s *CSIDriverProviderServer) getAwsConfigs(ctx context.Context, regions []string, usePodIdentity bool, preferredAddressType, roleArn, token string) ([]aws.Config, error) {
-	var awsConfigsList []aws.Config
-	appID := s.appID()
-
-	for _, region := range regions {
-		var credProvider credential_provider.ConfigProvider
-		var err error
-
-		if usePodIdentity {
-			credProvider, err = credential_provider.NewPodIdentityCredentialProvider(region, preferredAddressType, s.podIdentityHttpTimeout, appID, token)
-		} else {
-			credProvider, err = credential_provider.NewIRSACredentialProvider(region, roleArn, appID, token)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("%s: %s", region, err)
-		}
-
-		awsConfig, err := credProvider.GetAWSConfig(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %s", region, err)
-		}
-		awsConfigsList = append(awsConfigsList, awsConfig)
-	}
-
-	return awsConfigsList, nil
+	_ = "STUB: not implemented"
+	return nil, nil
 }
 
 // Return the provider plugin version information to the driver.
 func (s *CSIDriverProviderServer) Version(ctx context.Context, req *v1alpha1.VersionRequest) (*v1alpha1.VersionResponse, error) {
-
-	return &v1alpha1.VersionResponse{
-		Version:        "v1alpha1",
-		RuntimeName:    ProviderName,
-		RuntimeVersion: Version,
-	}, nil
-
+	_ = "STUB: not implemented"
+	return nil, nil
 }
 
 // Private helper to get the region information for a given pod.
@@ -341,34 +168,15 @@ func (s *CSIDriverProviderServer) Version(ctx context.Context, req *v1alpha1.Ver
 //
 // See also: https://pkg.go.dev/k8s.io/client-go/kubernetes/typed/core/v1
 func (s *CSIDriverProviderServer) getRegionFromNode(ctx context.Context, namespace string, podName string) (reg string, err error) {
+	_ = "STUB: not implemented"
 
 	// Check if AWS_REGION environment variable is set
-	if envRegion := os.Getenv("AWS_REGION"); envRegion != "" {
-		return envRegion, nil
-	}
-
-	// Describe the pod to find the node: kubectl -o yaml -n <namespace> get pod <podid>
-	pod, err := s.k8sClient.Pods(namespace).Get(ctx, podName, metav1.GetOptions{})
-	if err != nil {
-		return "", err
-	}
-
-	// Describe node to get region: kubectl -o yaml -n <namespace> get node <nodeid>
-	nodeName := pod.Spec.NodeName
-	node, err := s.k8sClient.Nodes().Get(ctx, nodeName, metav1.GetOptions{})
-	if err != nil {
-		return "", err
-	}
-
-	labels := node.ObjectMeta.Labels
-	region := labels[regionLabel]
-
-	if len(region) == 0 {
-		return "", fmt.Errorf("Region not found")
-	}
-
-	return region, nil
+	return "", nil
 }
+
+// Describe the pod to find the node: kubectl -o yaml -n <namespace> get pod <podid>
+
+// Describe node to get region: kubectl -o yaml -n <namespace> get node <nodeid>
 
 // Private helper to write a new secret or perform an update on a previously mounted secret.
 //
@@ -378,46 +186,21 @@ func (s *CSIDriverProviderServer) getRegionFromNode(ctx context.Context, namespa
 // pod applications inadvertantly reading an empty or partial files as it is
 // being updated.
 func (s *CSIDriverProviderServer) writeFile(secret *provider.SecretValue, mode os.FileMode) (*v1alpha1.File, error) {
+	_ = "STUB: not implemented"
 
 	// Don't write if the driver is supposed to do it.
-	if s.driverWriteSecrets {
-
-		return &v1alpha1.File{
-			Path:     secret.Descriptor.GetFileName(),
-			Mode:     int32(mode),
-			Contents: secret.Value,
-		}, nil
-
-	}
-
-	// Write to a tempfile first
-	tmpFile, err := os.CreateTemp(secret.Descriptor.GetMountDir(), secret.Descriptor.GetFileName())
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(tmpFile.Name()) // Cleanup on fail
-	defer tmpFile.Close()           // Don't leak file descriptors
-
-	err = tmpFile.Chmod(mode) // Set correct permissions
-	if err != nil {
-		return nil, err
-	}
-
-	_, err = tmpFile.Write(secret.Value) // Write the secret
-	if err != nil {
-		return nil, err
-	}
-
-	err = tmpFile.Sync() // Make sure to flush to disk
-	if err != nil {
-		return nil, err
-	}
-
-	// Swap out the old secret for the new
-	err = os.Rename(tmpFile.Name(), secret.Descriptor.GetMountPath())
-	if err != nil {
-		return nil, err
-	}
-
 	return nil, nil
 }
+
+// Write to a tempfile first
+
+// Cleanup on fail
+// Don't leak file descriptors
+
+// Set correct permissions
+
+// Write the secret
+
+// Make sure to flush to disk
+
+// Swap out the old secret for the new

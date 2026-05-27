@@ -2,13 +2,9 @@ package provider
 
 import (
 	"context"
-	"fmt"
-	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
-	"github.com/aws/secrets-store-csi-driver-provider-aws/utils"
-	"k8s.io/klog/v2"
 
 	"sigs.k8s.io/secrets-store-csi-driver/provider/v1alpha1"
 )
@@ -51,16 +47,10 @@ func (p *SecretsManagerProvider) GetSecretValues(
 	descriptors []*SecretDescriptor,
 	curMap map[string]*v1alpha1.ObjectVersion,
 ) (v []*SecretValue, errs error) {
+	_ = "STUB: not implemented"
 
 	// Fetch each secret in order. If any secret fails we will return that secret's errors
-	for _, descriptor := range descriptors {
-		values, errs := p.fetchSecretManagerValue(ctx, descriptor, curMap)
-		if values == nil {
-			return nil, errs
-		}
-		v = append(v, values...)
-	}
-	return v, nil
+	return nil, nil
 }
 
 // Private helper function to fetch a single secret.
@@ -74,27 +64,11 @@ func (p *SecretsManagerProvider) fetchSecretManagerValue(
 	descriptor *SecretDescriptor,
 	curMap map[string]*v1alpha1.ObjectVersion,
 ) (value []*SecretValue, err error) {
-
-	for _, client := range p.clients {
-		secretVal, err := p.fetchSecretManagerValueWithClient(ctx, client, descriptor, curMap)
-
-		//check if fatal(4XX status error) exist to error out the mount
-		if utils.IsFatalError(err) {
-			return nil, err
-		} else if err != nil {
-			klog.Warning(err)
-		}
-
-		if len(secretVal) > 0 && len(value) == 0 {
-			value = secretVal
-		}
-	}
-	if len(value) == 0 {
-		return nil, fmt.Errorf("Failed to fetch secret from all regions. Verify secret exists and required permissions are granted for: %s", descriptor.ObjectName)
-	}
-
-	return value, nil
+	_ = "STUB: not implemented"
+	return nil, nil
 }
+
+//check if fatal(4XX status error) exist to error out the mount
 
 // Private helper function to fetch a single secret from a single region
 //
@@ -107,55 +81,24 @@ func (p *SecretsManagerProvider) fetchSecretManagerValueWithClient(
 	descriptor *SecretDescriptor,
 	curMap map[string]*v1alpha1.ObjectVersion,
 ) (v []*SecretValue, e error) {
+	_ = "STUB: not implemented"
+	return nil,
 
-	var values []*SecretValue
-
-	// Don't re-fetch if we already have the current version.
-	isCurrent, version, err := p.isCurrent(ctx, client, descriptor, curMap)
-	if err != nil {
-		return nil, err
-	}
-
-	// If version is current, read it back in, otherwise pull it down
-	var secret *SecretValue
-	if isCurrent {
-		secret, err = p.reloadSecret(descriptor)
-		if err != nil {
-			return nil, err
-		}
-	} else { // Fetch the latest version.
-		version, secret, err = p.fetchSecret(ctx, client, descriptor)
-		if err != nil {
-			return nil, err
-		}
-	}
-	values = append(values, secret) // Build up the slice of values
-
-	//Fetch individual json key value pairs based on jmesPath
-	jsonSecrets, jsonError := secret.getJsonSecrets()
-	if jsonError != nil {
-		return nil, jsonError
-	}
-
-	values = append(values, jsonSecrets...)
-
-	// Update the version in the current version map.
-	for _, jsonSecret := range jsonSecrets {
-		jsonDescriptor := jsonSecret.Descriptor
-		curMap[jsonDescriptor.GetFileName()] = &v1alpha1.ObjectVersion{
-			Id:      jsonDescriptor.GetFileName(),
-			Version: version,
-		}
-	}
-
-	// Update the version in the current version map.
-	curMap[descriptor.GetFileName()] = &v1alpha1.ObjectVersion{
-		Id:      descriptor.GetFileName(),
-		Version: version,
-	}
-
-	return values, nil
+		// Don't re-fetch if we already have the current version.
+		nil
 }
+
+// If version is current, read it back in, otherwise pull it down
+
+// Fetch the latest version.
+
+// Build up the slice of values
+
+//Fetch individual json key value pairs based on jmesPath
+
+// Update the version in the current version map.
+
+// Update the version in the current version map.
 
 // Private helper to check if a secret is current.
 //
@@ -172,39 +115,21 @@ func (p *SecretsManagerProvider) isCurrent(
 	descriptor *SecretDescriptor,
 	curMap map[string]*v1alpha1.ObjectVersion,
 ) (cur bool, ver string, err error) {
+	_ = "STUB: not implemented"
 
 	// If we don't have this version, it is not current.
-	curVer := curMap[descriptor.GetFileName()]
-	if curVer == nil {
-		return false, "", nil
-	}
-
-	// If the secret is pinned to a version see if that is what we have.
-	if len(descriptor.GetObjectVersion(client.IsFailover)) > 0 {
-		return curVer.Version == descriptor.GetObjectVersion(client.IsFailover), curVer.Version, nil
-	}
-
-	// Lookup the current version information.
-	rsp, err := client.Client.DescribeSecret(ctx, &secretsmanager.DescribeSecretInput{SecretId: aws.String(descriptor.GetSecretName(client.IsFailover))})
-	if err != nil {
-		return false, curVer.Version, fmt.Errorf("%s: Failed to describe secret %s: %w", client.Region, descriptor.ObjectName, err)
-	}
-
-	// If no label is specified use current, otherwise use the specified label.
-	label := "AWSCURRENT"
-	if len(descriptor.GetObjectVersionLabel(client.IsFailover)) > 0 {
-		label = descriptor.GetObjectVersionLabel(client.IsFailover)
-	}
-
-	// Linear search for desired label in the list of labels on current version.
-	stages := rsp.VersionIdsToStages[curVer.Version]
-	hasLabel := false
-	for i := 0; i < len(stages) && !hasLabel; i++ {
-		hasLabel = stages[i] == label
-	}
-
-	return hasLabel, curVer.Version, nil // If the current version has the desired label, it is current.
+	return false, "", nil
 }
+
+// If the secret is pinned to a version see if that is what we have.
+
+// Lookup the current version information.
+
+// If no label is specified use current, otherwise use the specified label.
+
+// Linear search for desired label in the list of labels on current version.
+
+// If the current version has the desired label, it is current.
 
 // Private helper to fetch a given secret.
 //
@@ -215,62 +140,31 @@ func (p *SecretsManagerProvider) fetchSecret(
 	client SecretsManagerClient,
 	descriptor *SecretDescriptor,
 ) (ver string, val *SecretValue, err error) {
-
-	input := &secretsmanager.GetSecretValueInput{SecretId: aws.String(descriptor.GetSecretName(client.IsFailover))}
-
-	// Use explicit version if specified
-	if len(descriptor.GetObjectVersion(client.IsFailover)) != 0 {
-		input.VersionId = aws.String(descriptor.GetObjectVersion(client.IsFailover))
-	}
-
-	// Use stage label if specified
-	if len(descriptor.GetObjectVersionLabel(client.IsFailover)) != 0 {
-		input.VersionStage = aws.String(descriptor.GetObjectVersionLabel(client.IsFailover))
-	}
-
-	rsp, err := client.Client.GetSecretValue(ctx, input)
-	if err != nil {
-		return "", nil, fmt.Errorf("%s: Failed fetching secret %s: %w", client.Region, descriptor.ObjectName, err)
-	}
-
-	// Use either secret string or secret binary.
-	var sValue []byte
-	if rsp.SecretString != nil {
-		sValue = []byte(*rsp.SecretString)
-	} else {
-		sValue = rsp.SecretBinary
-	}
-
-	return *rsp.VersionId, &SecretValue{Value: sValue, Descriptor: *descriptor}, nil
+	_ = "STUB: not implemented"
+	return "", nil, nil
 }
+
+// Use explicit version if specified
+
+// Use stage label if specified
+
+// Use either secret string or secret binary.
 
 // Private helper to refesh a secret from its previously stored value.
 //
 // Reads a secret back in from the file system.
 func (p *SecretsManagerProvider) reloadSecret(descriptor *SecretDescriptor) (val *SecretValue, e error) {
-	sValue, err := os.ReadFile(descriptor.GetMountPath())
-	if err != nil {
-		return nil, fmt.Errorf("failed to read secret %s: %w", descriptor.ObjectName, err)
-	}
-	return &SecretValue{Value: sValue, Descriptor: *descriptor}, nil
+	_ = "STUB: not implemented"
+	return nil, nil
 }
 
 // Factory methods to build a new SecretsManagerProvider
 func NewSecretsManagerProviderWithClients(clients ...SecretsManagerClient) *SecretsManagerProvider {
-	return &SecretsManagerProvider{
-		clients: clients,
-	}
+	_ = "STUB: not implemented"
+	return nil
 }
 
 func NewSecretsManagerProvider(configs []aws.Config, regions []string) *SecretsManagerProvider {
-	var clients []SecretsManagerClient
-	for i, cfg := range configs {
-		client := SecretsManagerClient{
-			Region:     regions[i],
-			Client:     secretsmanager.NewFromConfig(cfg),
-			IsFailover: i > 0,
-		}
-		clients = append(clients, client)
-	}
-	return NewSecretsManagerProviderWithClients(clients...)
+	_ = "STUB: not implemented"
+	return nil
 }

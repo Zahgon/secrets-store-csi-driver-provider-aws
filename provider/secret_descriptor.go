@@ -1,15 +1,8 @@
 package provider
 
 import (
-	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
-	"strconv"
-	"strings"
-
-	"github.com/aws/aws-sdk-go-v2/aws/arn"
-	"sigs.k8s.io/yaml"
 )
 
 // An RE pattern to check for bad paths
@@ -88,9 +81,7 @@ type FailoverObjectEntry struct {
 }
 
 // Helper function to set the default file permission
-func SetDefaultFilePermission(filePermission os.FileMode) {
-	defaultFilePermission = filePermission
-}
+func SetDefaultFilePermission(filePermission os.FileMode) { _ = "STUB: not implemented"; return }
 
 // Enum of supported secret types
 type SecretType int
@@ -100,9 +91,7 @@ const (
 	SecretsManager
 )
 
-func (sType SecretType) String() string {
-	return []string{"ssmparameter", "secretsmanager"}[sType]
-}
+func (sType SecretType) String() string { _ = "STUB: not implemented"; return "" }
 
 // Private map of allowed objectType and associated ARN type. Used for
 // validating and converting ARNs and objectType.
@@ -115,44 +104,30 @@ var typeMap = map[string]SecretType{
 // Returns the file name where the secrets are to be written.
 //
 // Uses either the ObjectName or ObjectAlias to construct the file name.
-func (p *SecretDescriptor) GetFileName() (path string) {
-	fileName := p.ObjectName
-	if len(p.ObjectAlias) != 0 {
-		fileName = p.ObjectAlias
-	}
+func (p *SecretDescriptor) GetFileName() (path string) { _ = "STUB: not implemented"; return "" }
 
-	// Translate slashes to underscore if required.
-	if len(p.translate) != 0 {
-		fileName = strings.ReplaceAll(fileName, string(os.PathSeparator), p.translate)
-	} else {
-		fileName = strings.TrimLeft(fileName, string(os.PathSeparator)) // Strip leading slash
-	}
+// Translate slashes to underscore if required.
 
-	return fileName
-}
+// Strip leading slash
 
 // Return the mount point directory
 //
 // Return the mount point directory pass in by the driver in the mount request.
 func (p *SecretDescriptor) GetMountDir() string {
-	return p.mountDir
+	_ = "STUB: not implemented"
+
+	// Get the full path name (mount point + file) of the file where the seret is stored.
+	//
+	// Returns a path name composed of the mount point and the file name.
+	return ""
 }
 
-// Get the full path name (mount point + file) of the file where the seret is stored.
-//
-// Returns a path name composed of the mount point and the file name.
-func (p *SecretDescriptor) GetMountPath() string {
-	return filepath.Join(p.GetMountDir(), p.GetFileName())
-}
+func (p *SecretDescriptor) GetMountPath() string { _ = "STUB: not implemented"; return "" }
 
 // Return the object type (ssmparameter, secretsmanager, or ssm)
-func (p *SecretDescriptor) getObjectType() (otype string) {
-	oType := p.ObjectType
-	if len(oType) == 0 {
-		oType = strings.Split(p.ObjectName, ":")[2] // Other checks guarantee ARN
-	}
-	return oType
-}
+func (p *SecretDescriptor) getObjectType() (otype string) { _ = "STUB: not implemented"; return "" }
+
+// Other checks guarantee ARN
 
 // Returns the secret type (ssmparameter or secretsmanager).
 //
@@ -160,28 +135,17 @@ func (p *SecretDescriptor) getObjectType() (otype string) {
 // ObjectName so this method pulls the type from the ARN when ObjectType is
 // not specified.
 func (p *SecretDescriptor) GetSecretType() (stype SecretType) {
+	_ = "STUB: not implemented"
 
 	// If no objectType, use ARN (but convert ssm to ssmparameter). Note that
 	// SSM does not actually allow ARNs but we convert anyway for other checks.
-	sType := p.getObjectType()
-
-	return typeMap[sType]
+	return *new(SecretType)
 }
 
 // Return a descriptor for a jmes object entry within the secret
 func (p *SecretDescriptor) getJmesEntrySecretDescriptor(j *JMESPathEntry) (d SecretDescriptor) {
-	permission := j.FilePermission
-	if len(permission) == 0 {
-		permission = p.FilePermission
-	}
-
-	return SecretDescriptor{
-		ObjectAlias:    j.ObjectAlias,
-		ObjectType:     p.getObjectType(),
-		translate:      p.translate,
-		mountDir:       p.mountDir,
-		FilePermission: permission,
-	}
+	_ = "STUB: not implemented"
+	return *new(SecretDescriptor)
 }
 
 // Returns the secret name for the current descriptor.
@@ -190,50 +154,34 @@ func (p *SecretDescriptor) getJmesEntrySecretDescriptor(j *JMESPathEntry) (d Sec
 //
 //	and will resolve the the backup ARN if in failover.
 func (p *SecretDescriptor) GetSecretName(useFailoverRegion bool) (secretName string) {
-	if len(p.FailoverObject.ObjectName) > 0 && useFailoverRegion {
-		return p.FailoverObject.ObjectName
-	}
-	return p.ObjectName
+	_ = "STUB: not implemented"
+	return ""
 }
 
 // Return the ObjectVersionLabel
 func (p *SecretDescriptor) GetObjectVersionLabel(useFailoverRegion bool) (secretName string) {
-	if len(p.FailoverObject.ObjectVersionLabel) > 0 && useFailoverRegion {
-		return p.FailoverObject.ObjectVersionLabel
-	}
-	return p.ObjectVersionLabel
+	_ = "STUB: not implemented"
+	return ""
 }
 
 // Return the ObjectVersion
 func (p *SecretDescriptor) GetObjectVersion(useFailoverRegion bool) (secretName string) {
-	if len(p.FailoverObject.ObjectVersion) > 0 && useFailoverRegion {
-		return p.FailoverObject.ObjectVersion
-	}
-	return p.ObjectVersion
+	_ = "STUB: not implemented"
+	return ""
 }
 
 // Returns the secret descriptor file permission in octal
 func (p *SecretDescriptor) GetFilePermission() (filePermission os.FileMode) {
-	if len(p.FilePermission) == 0 {
-		return defaultFilePermission
-	}
-	parsedPermission, _ := strconv.ParseInt(p.FilePermission, 8, 32)
-	return os.FileMode(parsedPermission)
+	_ = "STUB: not implemented"
+	return *new(os.FileMode)
 }
 
 // Private helper to validate a filePermission
 //
 // This function validates the filePermission and ensures it is a valid 4 digit octal string
 func (p *SecretDescriptor) validateFilePermission(filePermission string) error {
+	_ = "STUB: not implemented"
 	// No file permission
-	if len(filePermission) == 0 {
-		return nil
-	}
-
-	if !validFilePermissionRE.MatchString(filePermission) {
-		return fmt.Errorf("Invalid File Permission: %s", filePermission)
-	}
-
 	return nil
 }
 
@@ -242,78 +190,25 @@ func (p *SecretDescriptor) validateFilePermission(filePermission string) error {
 // This method is used to validate input before it is used by the rest of the
 // plugin.
 func (p *SecretDescriptor) validateSecretDescriptor(regions []string) error {
-
-	if len(p.ObjectName) == 0 {
-		return fmt.Errorf("Object name must be specified")
-	}
-
-	err := p.validateObjectName(p.ObjectName, p.ObjectType, regions[0])
-	if err != nil {
-		return err
-	}
-
-	// Can only use objectVersion or objectVersionLabel for SSM not both
-	if p.GetSecretType() == SSMParameter && len(p.ObjectVersion) != 0 && len(p.ObjectVersionLabel) != 0 {
-		return fmt.Errorf("ssm parameters can not specify both objectVersion and objectVersionLabel: %s", p.ObjectName)
-	}
-
-	// Do not allow ../ in a path when translation is turned off
-	if badPathRE.MatchString(p.GetFileName()) {
-		return fmt.Errorf("path can not contain ../: %s", p.ObjectName)
-	}
-
-	// Ensure the string file permission is valid octal
-	err = p.validateFilePermission(p.FilePermission)
-	if err != nil {
-		return err
-	}
-
-	//ensure each jmesPath entry has a path and an objectalias
-	for _, jmesPathEntry := range p.JMESPath {
-		if len(jmesPathEntry.Path) == 0 {
-			return fmt.Errorf("Path must be specified for JMES object")
-		}
-
-		if len(jmesPathEntry.ObjectAlias) == 0 {
-			return fmt.Errorf("Object alias must be specified for JMES object")
-		}
-
-		// Validate the jmesPath has a valid filePermission
-		err = p.validateFilePermission(jmesPathEntry.FilePermission)
-		if err != nil {
-			return err
-		}
-
-	}
-
-	if len(p.FailoverObject.ObjectName) > 0 {
-		// Backup arns require object alias to be set.
-		if len(p.ObjectAlias) == 0 {
-			return fmt.Errorf("object alias must be specified for objects with failover entries: %s", p.ObjectName)
-		}
-
-		// Our regions must exist
-		if len(regions) < 2 {
-			return fmt.Errorf("failover object allowed only when failover region is defined: %s", p.ObjectName)
-		}
-
-		err := p.validateObjectName(p.FailoverObject.ObjectName, p.ObjectType, regions[1])
-		if err != nil {
-			return err
-		}
-
-		// Can only use objectVersion or objectVersionLabel for SSM not both
-		if p.GetSecretType() == SSMParameter && len(p.FailoverObject.ObjectVersion) != 0 && len(p.FailoverObject.ObjectVersionLabel) != 0 {
-			return fmt.Errorf("ssm parameters can not specify both objectVersion and objectVersionLabel: %s", p.ObjectName)
-		}
-
-		if p.FailoverObject.ObjectVersion != p.ObjectVersion {
-			return fmt.Errorf("object versions must match between primary and failover regions: %s", p.ObjectName)
-		}
-	}
-
+	_ = "STUB: not implemented"
 	return nil
 }
+
+// Can only use objectVersion or objectVersionLabel for SSM not both
+
+// Do not allow ../ in a path when translation is turned off
+
+// Ensure the string file permission is valid octal
+
+//ensure each jmesPath entry has a path and an objectalias
+
+// Validate the jmesPath has a valid filePermission
+
+// Backup arns require object alias to be set.
+
+// Our regions must exist
+
+// Can only use objectVersion or objectVersionLabel for SSM not both
 
 // Private helper to validate an objectname.
 //
@@ -321,46 +216,21 @@ func (p *SecretDescriptor) validateSecretDescriptor(regions []string) error {
 //
 //	corresponding 'objectType' and 'region'.
 func (p *SecretDescriptor) validateObjectName(objectName string, objectType string, region string) (err error) {
-	var objARN arn.ARN
+	_ = "STUB: not implemented"
 
 	// Validate if ARNs
-	hasARN := strings.HasPrefix(objectName, "arn:")
-	if hasARN {
-		objARN, err = arn.Parse(objectName)
-		if err != nil {
-			return fmt.Errorf("Invalid ARN format in object name: %s", objectName)
-		}
-	}
-
-	// If has an ARN, validate that it matches the primary region
-	if hasARN && objARN.Region != region {
-		return fmt.Errorf("ARN region must match region %s: %s", region, objectName)
-	}
-
-	// Make sure either objectType is used or a full ARN is specified
-	if len(objectType) == 0 && !hasARN {
-		return fmt.Errorf("Must use objectType when a full ARN is not specified: %s", objectName)
-	}
-
-	// Make sure the ARN is for a supported service
-	_, ok := typeMap[objARN.Service]
-	if len(objectType) == 0 && !ok {
-		return fmt.Errorf("Invalid service in ARN: %s", objARN.Service)
-	}
-
-	// Make sure objectType is one we understand
-	_, ok = typeMap[objectType]
-	if len(objectType) != 0 && (!ok || objectType == "ssm") {
-		return fmt.Errorf("Invalid objectType: %s", objectType)
-	}
-
-	// If both ARN and objectType are used make sure they agree
-	if len(objectType) != 0 && hasARN && typeMap[objectType] != typeMap[objARN.Service] {
-		return fmt.Errorf("objectType does not match ARN: %s", objectName)
-	}
-
 	return nil
 }
+
+// If has an ARN, validate that it matches the primary region
+
+// Make sure either objectType is used or a full ARN is specified
+
+// Make sure the ARN is for a supported service
+
+// Make sure objectType is one we understand
+
+// If both ARN and objectType are used make sure they agree
 
 // Group requested objects by secret type and return a map (keyed by secret type) of slices of requests.
 //
@@ -373,116 +243,43 @@ func NewSecretDescriptorList(mountDir, translate, objectSpec string, regions []s
 	desc map[SecretType][]*SecretDescriptor,
 	e error,
 ) {
+	_ = "STUB: not implemented"
 
 	// See if we should substitite underscore for slash
-	if len(translate) == 0 {
-		translate = "_" // Use default
-	} else if strings.ToLower(translate) == "false" {
-		translate = "" // Turn it off.
-	} else if len(translate) != 1 {
-		return nil, fmt.Errorf("pathTranslation must be either 'False' or a single character string")
-	}
-
-	// Unpack the SecretProviderClass mount specification
-	descriptors := make([]*SecretDescriptor, 0)
-	err := yaml.Unmarshal([]byte(objectSpec), &descriptors)
-	if err != nil {
-		return nil, fmt.Errorf("Failed to load SecretProviderClass: %+v", err)
-	}
-
-	// Validate each record and check for duplicates
-	groups := make(map[SecretType][]*SecretDescriptor, 0)
-	seenNames := make(map[string]SecretDescriptorSlice)
-	seenAliases := make(map[string]bool)
-	for _, descriptor := range descriptors {
-
-		if descriptor == nil {
-			return nil, fmt.Errorf("Empty descriptor entry in SecretProviderClass")
-		}
-
-		descriptor.translate = translate
-		descriptor.mountDir = mountDir
-		err = descriptor.validateSecretDescriptor(regions)
-		if err != nil {
-			return nil, err
-		}
-
-		// Group secrets of the same type together to allow batching requests
-		sType := descriptor.GetSecretType()
-		groups[sType] = append(groups[sType], descriptor)
-
-		// We iterate over the descriptors, checking each one for duplicates and then adding it to the seenNames map.
-		// There are 4 cases in which a validation error is thrown when a descriptor with a duplicate object name is found:
-		// -------------------------------------------
-		// | # | OBJECT ALIAS | OBJECT VERSION LABEL |
-		// |---|--------------|----------------------|
-		// | 1 | duplicate    | empty                |
-		// | 2 | empty        | duplicate            |
-		// | 3 | duplicate    | duplicate            |
-		// | 4 | empty        | empty                |
-		// -------------------------------------------
-		found, ok := seenNames[descriptor.ObjectName]
-		if ok {
-			descHasAlias := descriptor.ObjectAlias != ""
-			foundHasAlias := found.ObjectAlias != ""
-			descHasVersionLabel := descriptor.ObjectVersionLabel != ""
-			foundHasVersionLabel := found.ObjectVersionLabel != ""
-
-			errorPrefix := fmt.Errorf("found descriptor with duplicate object name %s", descriptor.ObjectName)
-
-			// Case 1
-			if descHasAlias && foundHasAlias && !descHasVersionLabel && !foundHasVersionLabel &&
-				descriptor.ObjectAlias == found.ObjectAlias {
-				return nil, fmt.Errorf("%s, duplicate object alias %s, and no version label",
-					errorPrefix, descriptor.ObjectAlias)
-			}
-
-			// Case 2
-			if !descHasAlias && !foundHasAlias && descHasVersionLabel && foundHasVersionLabel &&
-				descriptor.ObjectVersionLabel == found.ObjectVersionLabel {
-				return nil, fmt.Errorf("%s, no object alias, and duplicate version label %s",
-					errorPrefix, descriptor.ObjectVersionLabel)
-			}
-
-			// Case 3
-			if descHasAlias && foundHasAlias && descHasVersionLabel && foundHasVersionLabel &&
-				descriptor.ObjectAlias == found.ObjectAlias &&
-				descriptor.ObjectVersionLabel == found.ObjectVersionLabel {
-				return nil, fmt.Errorf("%s, duplicate object alias %s, and duplicate version label %s",
-					errorPrefix, descriptor.ObjectAlias, descriptor.ObjectVersionLabel)
-			}
-
-			// Case 4
-			if !descHasAlias && !foundHasAlias && !descHasVersionLabel && !foundHasVersionLabel {
-				return nil, fmt.Errorf("%s, no object alias, and no version label", errorPrefix)
-			}
-		}
-		// Add the descriptor to the seenNames map after validation
-		seenNames[descriptor.ObjectName] = SecretDescriptorSlice{
-			ObjectAlias:        descriptor.ObjectAlias,
-			ObjectVersionLabel: descriptor.ObjectVersionLabel,
-		}
-
-		if seenAliases[descriptor.ObjectAlias] {
-			return nil, fmt.Errorf("found duplicate object alias %s", descriptor.ObjectAlias)
-		}
-		// Add the object alias to the seenAliases map for use in JMES path validation below
-		if descriptor.ObjectAlias != "" {
-			seenAliases[descriptor.ObjectAlias] = true
-		}
-
-		if len(descriptor.JMESPath) == 0 { //jmesPath not used. No more checks
-			continue
-		}
-
-		for _, jmesPathEntry := range descriptor.JMESPath {
-			if seenAliases[jmesPathEntry.ObjectAlias] {
-				return nil, fmt.Errorf("Name already in use for objectAlias: found duplicate object alias %s in JMES path entry %s", jmesPathEntry.ObjectAlias, jmesPathEntry.Path)
-			}
-			seenAliases[jmesPathEntry.ObjectAlias] = true
-		}
-
-	}
-
-	return groups, nil
+	return nil, nil
 }
+
+// Use default
+
+// Turn it off.
+
+// Unpack the SecretProviderClass mount specification
+
+// Validate each record and check for duplicates
+
+// Group secrets of the same type together to allow batching requests
+
+// We iterate over the descriptors, checking each one for duplicates and then adding it to the seenNames map.
+// There are 4 cases in which a validation error is thrown when a descriptor with a duplicate object name is found:
+// -------------------------------------------
+// | # | OBJECT ALIAS | OBJECT VERSION LABEL |
+// |---|--------------|----------------------|
+// | 1 | duplicate    | empty                |
+// | 2 | empty        | duplicate            |
+// | 3 | duplicate    | duplicate            |
+// | 4 | empty        | empty                |
+// -------------------------------------------
+
+// Case 1
+
+// Case 2
+
+// Case 3
+
+// Case 4
+
+// Add the descriptor to the seenNames map after validation
+
+// Add the object alias to the seenAliases map for use in JMES path validation below
+
+//jmesPath not used. No more checks
